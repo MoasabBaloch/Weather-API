@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pakistan Weather</title>
+<style>
+    :root {
+        --bg: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --card: rgba(255,255,255,0.15); --text: #fff;
+    }
+    body.dark { --bg: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); --card: rgba(0,0,0,0.3); }
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; transition: 0.4s; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px; }
+  .container { max-width: 800px; margin: 0 auto; }
+   .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+    #themeBtn { background: var(--card); border: none; padding: 10px; border-radius: 50%; font-size: 20px; cursor: pointer; color: var(--text); }
+
+  .search-box { display:flex; gap:10px; margin-bottom:20px; }
+  .search-box input { flex:1; padding:15px; border-radius:15px; border:none; background:var(--card); color:var(--text); font-size:16px; }
+  .search-box button { padding:15px 25px; border-radius:15px; border:none; background:#38bdf8; color:#000; font-weight:bold; cursor:pointer; }
+
+  .weather-main { background: var(--card); padding:30px; border-radius:25px; text-align:center; backdrop-filter: blur(10px); margin-bottom:20px; }
+  .weather-main h2 { font-size:28px; margin-bottom:5px; }
+  .temp { font-size:70px; font-weight:bold; }
+  .desc { font-size:20px; margin-bottom:15px; text-transform:capitalize; }
+  .details { display:grid; grid-template-columns: repeat(4,1fr); gap:15px; margin-top:20px; }
+  .detail-card { background: var(--card); padding:15px; border-radius:15px; }
+  .detail-card small { opacity:0.8; }
+
+  .forecast { display:grid; grid-template-columns: repeat(5,1fr); gap:10px; }
+  .forecast-card { background: var(--card); padding:15px; border-radius:15px; text-align:center; }
+  .forecast-card img { width:50px; }
+
+    @media(max-width:700px){.details{grid-template-columns:repeat(2,1fr);}.forecast{grid-template-columns:repeat(3,1fr);} }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>🌤️ Pakistan Weather</h1>
+        <button id="themeBtn" onclick="toggleTheme()">🌙</button>
+    </div>
+
+    <div class="search-box">
+        <input type="text" id="cityInput" placeholder="Search City: Karachi, Lahore, Islamabad...">
+        <button onclick="getWeather()">Search</button>
+    </div>
+
+    <div class="weather-main" id="weatherMain" style="display:none;">
+        <h2 id="cityName">Karachi, PK</h2>
+        <p id="dateTime"></p>
+        <div class="temp" id="temp">28°</div>
+        <div class="desc" id="desc">Clear Sky</div>
+        <img id="weatherIcon" src="" width="100">
+
+        <div class="details">
+            <div class="detail-card"><small>Feels Like</small><h3 id="feels">30°</h3></div>
+            <div class="detail-card"><small>Humidity</small><h3 id="humidity">60%</h3></div>
+            <div class="detail-card"><small>Wind</small><h3 id="wind">10 km/h</h3></div>
+            <div class="detail-card"><small>UV Index</small><h3 id="uv">5</h3></div>
+            <div class="detail-card"><small>Sunrise</small><h3 id="sunrise">06:10</h3></div>
+            <div class="detail-card"><small>Sunset</small><h3 id="sunset">18:50</h3></div>
+            <div class="detail-card"><small>Pressure</small><h3 id="pressure">1012 hPa</h3></div>
+            <div class="detail-card"><small>Visibility</small><h3 id="visibility">10 km</h3></div>
+        </div>
+    </div>
+
+    <h3 style="margin-bottom:10px;">5-Day Forecast</h3>
+    <div class="forecast" id="forecast"></div>
+</div>
+
+<script>
+const API_KEY = "3a2ed1b0e960e4a072764b23bbbbd6d8"; // Yahan apni key paste karo
+
+// DARK MODE
+function toggleTheme(){
+    document.body.classList.toggle('dark');
+    localStorage.setItem('weatherTheme', document.body.classList.contains('dark')? 'dark' : 'light');
+    themeBtn.innerText = document.body.classList.contains('dark')? '☀️' : '🌙';
+}
+if(localStorage.getItem('weatherTheme') === 'dark'){ document.body.classList.add('dark'); themeBtn.innerText = '☀️'; }
+
+// AUTO LOCATION
+window.onload = () => {
+    if(navigator.geolocation){
+        navigator.geolocation.getCurrentPosition(pos => {
+            getWeatherByCoords(pos.coords.latitude, pos.coords.longitude);
+        }, () => getWeather("Karachi"));
+    } else getWeather("Karachi");
+}
+
+// async function getWeather(city){
+//     if(!city) city = cityInput.value;
+//     if(!city) return alert("City likho");
+
+//     const url = `https://api.openweathermap.org/data/2.5/weather?q=${city},PK&appid=${API_KEY}&units=metric&lang=en`;
+//     const res = await fetch(url);
+//     const data = await res.json();
+//     if(data.cod!== 200) return alert("City nahi mili");
+
+//     showWeather(data);
+//     getForecast(data.coord.lat, data.coord.lon);
+// }
+
+async function getWeather(city){
+    if(!city) city = cityInput.value;
+    if(!city) return alert("City likho");
+    if(API_KEY === "") return alert("Pehle API Key lagao line 85 pe");
+
+    const url = `https://api.openweathermap.org/data/2.5/weather?q=${city},PK&appid=${API_KEY}&units=metric`;
+    const res = await fetch(url);
+    
+    if(!res.ok){ // 401 ya 404 error handle
+        return alert("Error: " + res.status + ". API Key check karo ya 20 min wait karo");
+    }
+
+    const data = await res.json();
+    showWeather(data);
+    getForecast(data.coord.lat, data.coord.lon);
+}
+
+async function getWeatherByCoords(lat, lon){
+    const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
+    const res = await fetch(url);
+    const data = await res.json();
+    showWeather(data);
+    getForecast(lat, lon);
+}
+
+function showWeather(data){
+    weatherMain.style.display = 'block';
+    cityName.innerText = `${data.name}, PK`;
+    temp.innerText = `${Math.round(data.main.temp)}°`;
+    feels.innerText = `${Math.round(data.main.feels_like)}°`;
+    desc.innerText = data.weather[0].description;
+    humidity.innerText = `${data.main.humidity}%`;
+    wind.innerText = `${Math.round(data.wind.speed * 3.6)} km/h`;
+    pressure.innerText = `${data.main.pressure} hPa`;
+    visibility.innerText = `${data.visibility/1000} km`;
+    weatherIcon.src = `https://openweathermap.org/img/wn/${data.weather[0].icon}@2x.png`;
+
+    // PKT Time
+    const date = new Date(data.dt * 1000).toLocaleString('en-PK', {timeZone: 'Asia/Karachi'});
+    dateTime.innerText = date;
+
+    // Sunrise Sunset PKT
+    sunrise.innerText = new Date(data.sys.sunrise * 1000).toLocaleTimeString('en-PK', {hour:'2-digit', minute:'2-digit', timeZone: 'Asia/Karachi'});
+    sunset.innerText = new Date(data.sys.sunset * 1000).toLocaleTimeString('en-PK', {hour:'2-digit', minute:'2-digit', timeZone: 'Asia/Karachi'});
+}
+
+async function getForecast(lat, lon){
+    const url = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    forecast.innerHTML = '';
+    // Har 24 ghante ka 1 data le rahe
+    for(let i=0; i<data.list.length; i+=8){
+        const day = data.list[i];
+        const date = new Date(day.dt * 1000).toLocaleDateString('en-PK', {weekday:'short', timeZone: 'Asia/Karachi'});
+        forecast.innerHTML += `
+        <div class="forecast-card">
+            <p>${date}</p>
+            <img src="https://openweathermap.org/img/wn/${day.weather[0].icon}.png">
+            <h3>${Math.round(day.main.temp)}°</h3>
+        </div>`;
+    }
+}
+
+cityInput.addEventListener('keypress', e => { if(e.key === 'Enter') getWeather(); });
+</script>
+</body>
+</html>
